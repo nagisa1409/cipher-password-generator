@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIPHER — パスワード生成所</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,900;1,9..144,400&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --bg-2: #141414;
+    --ink: #ededed;
+    --ink-dim: #8a8a8a;
+    --ink-faint: #404040;
+    --accent: #ffb547;
+    --accent-glow: rgba(255, 181, 71, 0.18);
+    --danger: #ff5a4e;
+    --ok: #6ee7a7;
+    --line: #262626;
+    --serif: "Fraunces", "Hiragino Mincho ProN", "Yu Mincho", serif;
+    --mono: "JetBrains Mono", "Menlo", monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 80px 80px;
+    opacity: 0.35;
+    pointer-events: none;
+    z-index: 0;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+
+  /* Noise overlay */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    opacity: 0.5;
+    pointer-events: none;
+    z-index: 1;
+    mix-blend-mode: overlay;
+  }
+
+  main {
+    position: relative;
+    z-index: 2;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 48px 32px 96px;
+  }
+
+  /* ===== TOP NAV ===== */
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 64px;
+  }
+  .brand {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    color: var(--ink-dim);
+  }
+  .brand span { color: var(--accent); }
+  .meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-dim);
+    letter-spacing: 0.1em;
+  }
+  .blink {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: var(--ok);
+    border-radius: 50%;
+    margin-right: 8px;
+    box-shadow: 0 0 8px var(--ok);
+    animation: blink 1.6s ease-in-out infinite;
+    vertical-align: middle;
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
+  }
+
+  /* ===== HERO ===== */
+  .hero { margin-bottom: 56px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 24px;
+    height: 1px;
+    background: var(--accent);
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(48px, 8vw, 104px);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    margin-bottom: 28px;
+    font-variation-settings: "opsz" 144;
+  }
+  h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--accent);
+    font-variation-settings: "opsz" 144;
+  }
+  .lede {
+    font-family: var(--serif);
+    font-size: 19px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+    max-width: 560px;
+    font-weight: 300;
+  }
+
+  /* ===== OUTPUT ===== */
+  .vault {
+    margin: 56px 0;
+    border: 1px solid var(--line);
+    background: var(--bg-2);
+    position: relative;
+  }
+  .vault::before {
+    content: "OUTPUT // 出力";
+    position: absolute;
+    top: -10px;
+    left: 24px;
+    background: var(--bg);
+    padding: 0 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--ink-dim);
+  }
+  .password-display {
+    padding: 56px 32px 32px;
+    font-family: var(--mono);
+    font-size: clamp(20px, 3.5vw, 32px);
+    font-weight: 500;
+    word-break: break-all;
+    line-height: 1.4;
+    min-height: 140px;
+    display: flex;
+    align-items: center;
+    user-select: all;
+  }
+  .password-display .ch { transition: color 0.2s; }
+  .ch-lower { color: var(--ink); }
+  .ch-upper { color: var(--accent); }
+  .ch-num   { color: #7dd3fc; }
+  .ch-sym   { color: var(--danger); }
+
+  .vault-bar {
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0;
+  }
+  .strength {
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--ink-dim);
+    letter-spacing: 0.15em;
+  }
+  .strength-bar {
+    flex: 1;
+    height: 4px;
+    background: var(--line);
+    position: relative;
+    overflow: hidden;
+    max-width: 200px;
+  }
+  .strength-fill {
+    position: absolute;
+    inset: 0;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.4s cubic-bezier(.2,.8,.2,1), background 0.3s;
+  }
+  .strength-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    min-width: 80px;
+  }
+  .vault-btn {
+    border: none;
+    border-left: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    padding: 18px 28px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  .vault-btn:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .vault-btn.copied {
+    color: var(--ok);
+  }
+
+  /* ===== CONTROLS ===== */
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin-bottom: 80px;
+  }
+  .control {
+    background: var(--bg);
+    padding: 28px;
+  }
+  .control-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .control-label .value {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 32px;
+    color: var(--accent);
+    letter-spacing: 0;
+    font-weight: 400;
+  }
+
+  /* Slider */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--ink-faint);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    background: var(--accent);
+    border-radius: 0;
+    cursor: pointer;
+    box-shadow: 0 0 0 4px var(--bg), 0 0 20px var(--accent-glow);
+    transition: transform 0.15s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    background: var(--accent);
+    border: none;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  /* Checkboxes */
+  .check-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    padding: 10px 12px;
+    border: 1px solid var(--ink-faint);
+    background: transparent;
+    transition: border-color 0.2s, background 0.2s;
+    user-select: none;
+  }
+  .check:hover { border-color: var(--ink-dim); }
+  .check input { display: none; }
+  .check-box {
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--ink-dim);
+    position: relative;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .check input:checked + .check-box {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .check input:checked + .check-box::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 0;
+    width: 4px;
+    height: 8px;
+    border: solid var(--bg);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .check span:last-child {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.05em;
+  }
+  .check.active { border-color: var(--accent); }
+
+  /* Generate button */
+  .generate {
+    grid-column: span 2;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    padding: 28px;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    cursor: pointer;
+    text-transform: uppercase;
+    position: relative;
+    overflow: hidden;
+    transition: letter-spacing 0.2s;
+  }
+  .generate:hover { letter-spacing: 0.4em; }
+  .generate::before {
+    content: "↻";
+    margin-right: 12px;
+    display: inline-block;
+    transition: transform 0.4s;
+  }
+  .generate:hover::before { transform: rotate(180deg); }
+
+  /* ===== INFO SECTIONS ===== */
+  .section {
+    margin-top: 88px;
+    padding-top: 56px;
+    border-top: 1px solid var(--line);
+  }
+  .section-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 0.3em;
+    margin-bottom: 8px;
+  }
+  .section h2 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(32px, 5vw, 48px);
+    letter-spacing: -0.02em;
+    margin-bottom: 40px;
+    font-variation-settings: "opsz" 144;
+  }
+  .section h2 em {
+    font-style: italic;
+    color: var(--accent);
+    font-weight: 400;
+  }
+
+  .knowledge-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .know {
+    background: var(--bg);
+    padding: 32px 28px;
+    position: relative;
+  }
+  .know-num {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 56px;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 16px;
+    font-weight: 300;
+  }
+  .know h3 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 20px;
+    margin-bottom: 12px;
+    line-height: 1.3;
+  }
+  .know p {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink-dim);
+    line-height: 1.7;
+  }
+
+  /* Stats */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .stat {
+    background: var(--bg);
+    padding: 28px 24px;
+  }
+  .stat-val {
+    font-family: var(--serif);
+    font-size: 44px;
+    font-weight: 300;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 8px;
+    font-variation-settings: "opsz" 144;
+  }
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .stat-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    margin-top: 6px;
+  }
+
+  /* Tips list */
+  .tips { display: grid; gap: 0; }
+  .tip {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    gap: 32px;
+    padding: 28px 0;
+    border-bottom: 1px solid var(--line);
+    align-items: baseline;
+  }
+  .tip:last-child { border-bottom: none; }
+  .tip-num {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 28px;
+    color: var(--accent);
+    font-weight: 400;
+  }
+  .tip-content h4 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+  .tip-content p {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink-dim);
+    line-height: 1.7;
+  }
+
+  /* Footer */
+  footer {
+    margin-top: 96px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    letter-spacing: 0.15em;
+  }
+  footer em {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--ink-dim);
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    main { padding: 32px 20px 64px; }
+    .controls { grid-template-columns: 1fr; }
+    .generate { grid-column: span 1; }
+    .vault-bar { grid-template-columns: 1fr; }
+    .vault-btn { border-left: none; border-top: 1px solid var(--line); }
+    .check-group { grid-template-columns: 1fr; }
+    .tip { grid-template-columns: 1fr; gap: 8px; }
+  }
+
+  /* Stagger animation on load */
+  .hero, .vault, .controls, .section {
+    opacity: 0;
+    animation: rise 0.8s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  .hero { animation-delay: 0.1s; }
+  .vault { animation-delay: 0.25s; }
+  .controls { animation-delay: 0.4s; }
+  .section:nth-of-type(1) { animation-delay: 0.5s; }
+  .section:nth-of-type(2) { animation-delay: 0.6s; }
+  .section:nth-of-type(3) { animation-delay: 0.7s; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <div class="top">
+    <div class="brand">CIPHER <span>//</span> 暗号生成所</div>
+    <div class="meta"><span class="blink"></span>SECURE · LOCAL · OFFLINE</div>
+  </div>
+
+  <section class="hero">
+    <div class="eyebrow">Password Generator · 第〇〇一号</div>
+    <h1>強固な<br><em>パスワード</em>を、<br>瞬時に。</h1>
+    <p class="lede">通信は一切発生しません。すべての生成処理はあなたのブラウザ内で完結し、外部に保存されることはありません。</p>
+  </section>
+
+  <section class="vault" aria-label="生成されたパスワード">
+    <div class="password-display" id="output" aria-live="polite">—</div>
+    <div class="vault-bar">
+      <div class="strength">
+        <span class="strength-label" id="strengthLabel">STRENGTH</span>
+        <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+      </div>
+      <button class="vault-btn" id="copyBtn" type="button">COPY</button>
+      <button class="vault-btn" id="refreshBtn" type="button" aria-label="再生成">↻</button>
+    </div>
+  </section>
+
+  <div class="controls">
+    <div class="control">
+      <div class="control-label">
+        <span>Length / 文字数</span>
+        <span class="value" id="lenVal">16</span>
+      </div>
+      <input type="range" id="length" min="4" max="64" value="16">
+    </div>
+
+    <div class="control">
+      <div class="control-label"><span>Character Set / 文字種</span></div>
+      <div class="check-group">
+        <label class="check active"><input type="checkbox" id="opt-lower" checked><span class="check-box"></span><span>a–z 小文字</span></label>
+        <label class="check active"><input type="checkbox" id="opt-upper" checked><span class="check-box"></span><span>A–Z 大文字</span></label>
+        <label class="check active"><input type="checkbox" id="opt-num"   checked><span class="check-box"></span><span>0–9 数字</span></label>
+        <label class="check"><input type="checkbox" id="opt-sym"><span class="check-box"></span><span>!@# 記号</span></label>
+      </div>
+    </div>
+
+    <button class="generate" id="generateBtn" type="button">Generate New Password</button>
+  </div>
+
+  <!-- ============ SECTION 01 ============ -->
+  <section class="section">
+    <div class="section-num">§ 01 — KNOWLEDGE</div>
+    <h2>知っておきたい、<em>パスワードの常識</em>。</h2>
+
+    <div class="knowledge-grid">
+      <div class="know">
+        <div class="know-num">i.</div>
+        <h3>長さは正義</h3>
+        <p>複雑さよりも長さが効きます。「Abc1!」より「correct-horse-battery-staple」の方が遥かに破られにくい。最低でも12文字、できれば16文字以上を推奨します。</p>
+      </div>
+      <div class="know">
+        <div class="know-num">ii.</div>
+        <h3>使い回さない</h3>
+        <p>一つのサービスから漏洩すると、同じパスワードを使っている全てが芋づる式に侵害されます。これを「クレデンシャル・スタッフィング攻撃」と呼びます。</p>
+      </div>
+      <div class="know">
+        <div class="know-num">iii.</div>
+        <h3>個人情報は禁物</h3>
+        <p>誕生日、ペットの名前、出身地など、SNSから推測可能な情報は最初に試されます。ランダム性こそが最大の防御です。</p>
+      </div>
+      <div class="know">
+        <div class="know-num">iv.</div>
+        <h3>定期変更は不要</h3>
+        <p>かつて推奨された「定期的な変更」は、現在NIST等のガイドラインで非推奨です。漏洩の疑いがある時にのみ変更すべきとされています。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SECTION 02 ============ -->
+  <section class="section">
+    <div class="section-num">§ 02 — TIME TO CRACK</div>
+    <h2>解読にかかる<em>時間の目安</em>。</h2>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-val">即時</div>
+        <div class="stat-label">8文字 · 小文字のみ</div>
+        <div class="stat-sub">~ 1秒未満</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">数時間</div>
+        <div class="stat-label">8文字 · 全種混在</div>
+        <div class="stat-sub">市販GPUにて</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">34000年</div>
+        <div class="stat-label">12文字 · 全種混在</div>
+        <div class="stat-sub">推奨ライン</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">∞</div>
+        <div class="stat-label">16文字 · 全種混在</div>
+        <div class="stat-sub">事実上、解読不能</div>
+      </div>
+    </div>
+    <p style="font-family:var(--mono); font-size:12px; color:var(--ink-faint); margin-top:20px; letter-spacing:0.05em;">※ 一般的な総当たり攻撃を想定した概算値。実際の所要時間は計算機性能・攻撃手法により大きく変動します。</p>
+  </section>
+
+  <!-- ============ SECTION 03 ============ -->
+  <section class="section">
+    <div class="section-num">§ 03 — PRACTICE</div>
+    <h2>パスワードを<em>安全に</em>管理する。</h2>
+
+    <div class="tips">
+      <div class="tip">
+        <div class="tip-num">01</div>
+        <div class="tip-content">
+          <h4>パスワードマネージャを使う</h4>
+          <p>全てのパスワードを暗記する必要はありません。Bitwarden、1Password、KeePassなどの専用ツールが、強固なパスワードを安全に保管してくれます。</p>
+        </div>
+      </div>
+      <div class="tip">
+        <div class="tip-num">02</div>
+        <div class="tip-content">
+          <h4>二要素認証を有効化する</h4>
+          <p>パスワードが万が一漏れても、スマホの認証アプリ（Authy、Google Authenticator等）があれば不正ログインを防げます。重要アカウントには必須。</p>
+        </div>
+      </div>
+      <div class="tip">
+        <div class="tip-num">03</div>
+        <div class="tip-content">
+          <h4>漏洩確認サイトでチェックする</h4>
+          <p>「Have I Been Pwned」などのサービスで、自分のメールアドレスが過去の漏洩事件に含まれていないか定期的に確認できます。</p>
+        </div>
+      </div>
+      <div class="tip">
+        <div class="tip-num">04</div>
+        <div class="tip-content">
+          <h4>覚える必要があるなら、パスフレーズに</h4>
+          <p>マスターパスワードなど、どうしても記憶が必要なものは、無関係な単語を4〜5個つなげた「パスフレーズ」が有効。長くて覚えやすく、推測されにくい。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>CIPHER <em>— 安全な暗号は、信頼の始点。</em></div>
+    <div>© LOCAL · NO TRACKING · NO COOKIES</div>
+  </footer>
+
+</main>
+
+<script>
+  const LOWER = "abcdefghijklmnopqrstuvwxyz";
+  const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const NUM   = "0123456789";
+  const SYM   = "!@#$%^&*()-_=+[]{};:,.<>?/~";
+
+  const $ = (id) => document.getElementById(id);
+  const output = $("output");
+  const lenInput = $("length");
+  const lenVal = $("lenVal");
+  const strengthFill = $("strengthFill");
+  const strengthLabel = $("strengthLabel");
+  const copyBtn = $("copyBtn");
+  const refreshBtn = $("refreshBtn");
+  const generateBtn = $("generateBtn");
+  const optLower = $("opt-lower");
+  const optUpper = $("opt-upper");
+  const optNum   = $("opt-num");
+  const optSym   = $("opt-sym");
+
+  // Cryptographically-secure random integer in [0, max)
+  function randInt(max) {
+    const range = 256 - (256 % max);
+    const buf = new Uint8Array(1);
+    while (true) {
+      crypto.getRandomValues(buf);
+      if (buf[0] < range) return buf[0] % max;
+    }
+  }
+
+  function categorize(ch) {
+    if (LOWER.includes(ch)) return "ch-lower";
+    if (UPPER.includes(ch)) return "ch-upper";
+    if (NUM.includes(ch))   return "ch-num";
+    return "ch-sym";
+  }
+
+  function renderPassword(pw) {
+    output.innerHTML = "";
+    [...pw].forEach((c, i) => {
+      const span = document.createElement("span");
+      span.className = "ch " + categorize(c);
+      span.textContent = c;
+      span.style.animation = `rise 0.3s ${i * 0.012}s both`;
+      output.appendChild(span);
+    });
+  }
+
+  function generate() {
+    let pool = "";
+    const required = [];
+    if (optLower.checked) { pool += LOWER; required.push(LOWER); }
+    if (optUpper.checked) { pool += UPPER; required.push(UPPER); }
+    if (optNum.checked)   { pool += NUM;   required.push(NUM); }
+    if (optSym.checked)   { pool += SYM;   required.push(SYM); }
+
+    if (!pool) {
+      output.textContent = "— 文字種を1つ以上選択 —";
+      strengthFill.style.width = "0%";
+      strengthLabel.textContent = "NONE";
+      return;
+    }
+
+    const len = parseInt(lenInput.value, 10);
+    const chars = [];
+
+    // Ensure at least one of each selected category
+    required.forEach((set) => {
+      if (chars.length < len) chars.push(set[randInt(set.length)]);
+    });
+    while (chars.length < len) {
+      chars.push(pool[randInt(pool.length)]);
+    }
+    // Fisher-Yates shuffle
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    const pw = chars.join("");
+    renderPassword(pw);
+    updateStrength(pw, pool.length);
+  }
+
+  function updateStrength(pw, poolSize) {
+    // Entropy in bits = length * log2(poolSize)
+    const entropy = pw.length * Math.log2(poolSize);
+    let label, pct, color;
+    if (entropy < 40)       { label = "WEAK";     pct = 25; color = "#ff5a4e"; }
+    else if (entropy < 60)  { label = "FAIR";     pct = 50; color = "#ffb547"; }
+    else if (entropy < 80)  { label = "STRONG";   pct = 75; color = "#6ee7a7"; }
+    else                    { label = "MAXIMUM";  pct = 100; color = "#6ee7a7"; }
+    strengthFill.style.width = pct + "%";
+    strengthFill.style.background = color;
+    strengthLabel.textContent = label;
+    strengthLabel.style.color = color;
+  }
+
+  function updateCheckStyles() {
+    document.querySelectorAll(".check").forEach((el) => {
+      const input = el.querySelector("input");
+      el.classList.toggle("active", input.checked);
+    });
+  }
+
+  // Events
+  lenInput.addEventListener("input", () => {
+    lenVal.textContent = lenInput.value;
+    generate();
+  });
+  [optLower, optUpper, optNum, optSym].forEach((c) => {
+    c.addEventListener("change", () => { updateCheckStyles(); generate(); });
+  });
+  generateBtn.addEventListener("click", generate);
+  refreshBtn.addEventListener("click", generate);
+
+  copyBtn.addEventListener("click", async () => {
+    const text = output.textContent;
+    if (!text || text.startsWith("—")) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      copyBtn.textContent = "✓ COPIED";
+      copyBtn.classList.add("copied");
+      setTimeout(() => {
+        copyBtn.textContent = "COPY";
+        copyBtn.classList.remove("copied");
+      }, 1600);
+    } catch (e) {
+      // Fallback
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      copyBtn.textContent = "✓ COPIED";
+      setTimeout(() => copyBtn.textContent = "COPY", 1600);
+    }
+  });
+
+  // Initial
+  updateCheckStyles();
+  generate();
+</script>
+</body>
+</html>
