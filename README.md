@@ -1,0 +1,2 @@
+# cipher-password-generator
+AWSとTerraformを利用して公開するパスワード生成アプリ
